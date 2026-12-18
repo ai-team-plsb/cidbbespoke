@@ -1,0 +1,14 @@
+/before-portals/
+/tmp/
+/output/
+/font-source.txt
+/CIDB-Digital-discovery.md
+/workspace.png
+/mobile.png
+/cdcm*.png
+/cdsb-ai.png
+/cea*.png
+/mybim.png
+/n3c*.png
+__pycache__/
+node_modules/
