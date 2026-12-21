@@ -154,3 +154,21 @@ html{scroll-padding-top:158px}
 .ai-card details{margin-top:10px}
 .ai-tag{font-style:normal;font-size:11px;font-weight:800;color:var(--pri-2);background:var(--pri-soft);border-radius:5px;padding:2px 6px;margin-left:6px}
 @media(prefers-reduced-motion:reduce){#preview .sample.scanning::after,.ai-dot,.ai-box-det{animation:none}}
+/* AI map: 5 photo cards */
+.ai5{max-width:1320px;margin:22px auto 40px;padding:0 24px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;background:transparent;border:0}
+.ai5-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:#fff;color:#0d1b2a;border:1px solid #d3deea;text-decoration:none;box-shadow:0 8px 22px rgba(0,77,70,.12);transition:transform .2s,box-shadow .2s}
+.ai5-card:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,77,70,.2)}
+.ai5-img{position:relative;aspect-ratio:16/10;background:#073640 center/cover no-repeat}
+.ai5-n{position:absolute;top:10px;left:10px;width:30px;height:30px;border-radius:50%;background:#004d46;color:#fff;display:grid;place-items:center;font-weight:800}
+.ai5-sys{position:absolute;top:12px;right:10px;background:rgba(255,255,255,.92);color:#004d46;font-weight:800;font-size:12px;border-radius:999px;padding:4px 10px}
+.ai5-body{display:flex;flex-direction:column;gap:8px;padding:16px;flex:1}
+.ai5-body b{font-size:18px;line-height:1.25}
+.ai5-q{margin:0;font-size:14px;color:#0b8177;font-weight:700}
+.ai5-body ul{list-style:none;margin:0;padding:0;font-size:14px;color:#334155}.ai5-body li{margin:5px 0}
+.ai5-go{margin-top:auto;align-self:flex-start;background:#004d46;color:#fff;font-weight:800;font-size:14px;border-radius:10px;padding:10px 14px}
+#preview .sample.real{height:auto;aspect-ratio:16/10;font-size:0;background:#000}
+#preview .sample.real img{width:100%;height:100%;object-fit:cover;display:block}
+.ai-list{margin:6px 0 10px;padding-left:20px}.ai-list li{margin:5px 0}
+ul.ai-list{list-style:none;padding-left:0}
+@media(max-width:1100px){.ai5{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.ai5{grid-template-columns:1fr}}

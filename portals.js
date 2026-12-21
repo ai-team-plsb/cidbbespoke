@@ -184,7 +184,10 @@ function ceaAgent(){
  const ranked=sites.map(priority)
  if(cea.ran)ranked.sort((a,b)=>b.score-a.score||a.s.id.localeCompare(b.s.id))
  const top=ranked.slice(0,cea.limit)
- $('#resultsCEA').innerHTML=panel(L('Sites','Tapak')+' · '+sites.length,`
+ $('#resultsCEA').innerHTML=(cea.ran&&top.length?aiCardHtml(L('Agent result','Hasil ejen'),top.length+' '+L('sites picked','tapak dipilih'),
+  L(`Visit first: ${top[0].s.name}`,`Lawat dahulu: ${top[0].s.name}`)+` · ${top[0].score} ${L('points','mata')}`,
+  `<ol class="ai-list">${top.slice(0,3).map(({s,score,points})=>`<li><b>${esc(s.id)} · ${esc(s.loc)}</b> · ${score} ${L('points','mata')}<br><small>${points.slice(0,2).map(p=>esc(p[1])).join(' · ')}</small></li>`).join('')}</ol><p>${L('The officer still makes the final list.','Pegawai tetap pilih senarai akhir.')}</p>`,
+  [...new Set(top.map(x=>x.s.district))]):'')+panel(L('Sites','Tapak')+' · '+sites.length,`
  ${cea.ran?`<div class="metrics">${metric(L('Recommended','Cadangan'),top.length)}${metric(L('Districts','Daerah'),new Set(top.map(x=>x.s.district)).size)}</div>
  <button id="usePlan">${L('Use recommended list','Guna senarai cadangan')}</button>`:''}
  ${ranked.map(({s,score,points},i)=>`<article class="visit"><div class="row">
@@ -222,7 +225,18 @@ function ceaAgent(){
   if(!$('#capacity').checkValidity()&&$('#saveVisits'))$('#saveVisits').disabled=true
  }
  $('#zone').onchange=()=>recalc(false)
- $('#runAgent').onclick=()=>{recalc(true);if($('#usePlan'))$('#resultsCEA').scrollIntoView()}
+ if(sessionStorage.ceaAuto){sessionStorage.removeItem('ceaAuto');if(!cea.ran)setTimeout(()=>$('#runAgent')?.click(),400)}
+ $('#runAgent').onclick=()=>{
+  if(!$('#capacity').reportValidity()||!$('#capacity').value)return
+  const d=districts[$('#zone').value], n=allSites.filter(s=>!d||s.district===d).length
+  aiRun($('#resultsCEA'),L('Agent is planning site visits...','Ejen sedang merancang lawatan tapak...'),[
+   [L('Pull site list','Tarik senarai tapak'),'IDEAL',`${n} ${L('sites','tapak')} · ${d||L('All districts','Semua daerah')}`],
+   [L('Check registry and PPP','Semak daftar dan PPP'),L('Registry API','API daftar'),L('Grade, expiry, declaration','Gred, luput, pengisytiharan')],
+   [L('Check complaints and incidents','Semak aduan dan insiden'),L('Records','Rekod'),L('Complaints, accidents, CIDB Pass','Aduan, kemalangan, CIDB Pass')],
+   [L('Score risk per site','Kira skor risiko setiap tapak'),'Bedrock Agent',L('7 factors','7 faktor')],
+   [L('Pick top sites for the day','Pilih tapak utama hari ini'),'Bedrock Agent',`${$('#capacity').value} ${L('visits','lawatan')}`]],
+   ()=>{recalc(true);if($('#usePlan'))$('#resultsCEA').scrollIntoView()})
+ }
  if(cea.ran)$('#usePlan').onclick=()=>{cea.visits=new Set(top.map(x=>x.s.id));ceaAgent();$('#visitPlan').scrollIntoView()}
  all('[data-visit]').forEach(c=>c.onchange=()=>{
   if(c.checked&&cea.visits.size>=cea.limit){c.checked=false;$('#limitMessage').textContent=L('Capacity reached.','Kapasiti penuh.');$('#limitMessage').scrollIntoView();return}
@@ -323,14 +337,27 @@ function services(tool){
  `<div class="cdsb-ai"><h2>myBIM · ${titleOf(tools[2])}</h2><p>${descOf(tools[2])}</p><a class="btn-cdsb" href="#mybim">${L('Plan my training','Rancang latihan')} →</a></div>
  <div class="sol-grid">${['BIM Consulting','myBIM Centre','BIM Accreditation','Training Module','Project Costing','Software License','BIM Guide'].map((s,i)=>`<a class="sol" href="${[1,2,3].includes(i)?'#mybim':site+'services'}"><b>${s}</b><span>${[1,2,3].includes(i)?'myBIM →':'CIDB Digital ↗'}</span></a>`).join('')}</div>`}</section>${footer()}</div>`,tool?.[6])
 }
+const AI5=()=>[
+ {id:'cdcm-tanya',sys:'CDCM',img:'ai-drawing.jpg',title:L('Ask the Project','Tanya Projek'),q:L('"Which S-203 drawing do I build from?"','"Lukisan S-203 mana nak guna?"'),
+  does:L(['Understands plain questions','Finds the latest approved drawing','Warns of old revisions and open RFIs'],['Faham soalan biasa','Cari lukisan terkini yang lulus','Beri amaran revisi lama dan RFI terbuka'])},
+ {id:'cdcm-gambar',sys:'CDCM',img:'site-rebar.jpg',title:L('Site Photo Inspection','Pemeriksaan Gambar Tapak'),q:L('Snap a photo of the site','Ambil gambar tapak'),
+  does:L(['Spots defects and safety risks','Marks them on the photo','Fills the issue form by itself'],['Kesan kecacatan dan risiko keselamatan','Tanda terus atas gambar','Isi borang isu sendiri'])},
+ {id:'n3c-bq',sys:'N3C',img:'ai-rebar.jpg',title:L('BQ Price Check','Semak Harga BQ'),q:L('Paste a bill of quantities','Tampal senarai kuantiti (BQ)'),
+  does:L(['Reads every BQ line','Compares with N3C prices','Shows where money can be saved'],['Baca setiap baris BQ','Banding dengan harga N3C','Tunjuk di mana boleh jimat'])},
+ {id:'cdcm-lewat',sys:'CDCM',img:'ai-tower.jpg',title:L('Delay Early Warning','Amaran Awal Lewat'),q:L('Reads the site diary every day','Baca diari tapak setiap hari'),
+  does:L(['Finds work running late','Finds the cause in the diary','Suggests what to do now'],['Cari kerja yang lewat','Cari punca dalam diari','Cadang apa perlu buat'])},
+ {id:'cea-tapak',sys:'CEA',img:'ai-site.jpg',title:L('Site Visit Agent','Ejen Pilih Tapak'),q:L('Where should officers go today?','Pegawai patut pergi mana hari ini?'),
+  does:L(['Checks records of every site','Scores the risk of each site','Picks the sites to visit first'],['Semak rekod setiap tapak','Kira risiko setiap tapak','Pilih tapak untuk dilawat dahulu'])}]
 function cdsbAiMap(){
  setTheme('th-cdsb')
- const portals=[['Portal','cdsb','cdsb-icon.png'],['CDCM','cdcm','cdcm-mark.svg'],['N3C','n3c','n3c-logo.webp'],['CEA','cea-login','cdsb-icon.png'],['myBIM','mybim','cdsb-icon.png']]
  mount(`<div class="cdsb-bg">${cdsbNav('ai')}<section class="aimap-hero"><span class="eyebrow">✦ CIDB Digital</span>
- <h1>${L('AI across CIDB Digital','Satu peta. Semua AI.')}</h1><p>${notice()}</p></section>
- <section class="aimap">${portals.map(([g,k,img])=>`<div class="aimap-col">
- <a class="aimap-sys" href="#${k}"><img src="assets/${img}" alt=""><b>${g}</b><i>${L('Open','Buka')} ›</i></a>
- ${groupTools(g).map(t=>`<a class="aimap-mod" href="#${t[0]}"><b>${titleOf(t)}</b><span class="d">${descOf(t)}</span><span class="go">${L('Try demo','Cuba demo')} →</span></a>`).join('')}</div>`).join('')}</section>${footer()}</div>`)
+ <h1>${L('5 things AI can do for CIDB Digital','5 perkara AI boleh buat untuk CIDB Digital')}</h1><p>${L('Press a card. The AI runs on sample data.','Tekan satu kad. AI terus jalan dengan data contoh.')}</p></section>
+ <section class="ai5">${AI5().map((c,n)=>`<a class="aimap-mod ai5-card" href="#${c.id}" ${c.id==='cea-tapak'?'data-cea':''}>
+  <div class="ai5-img" style="background-image:url(assets/${c.img})"><span class="ai5-n">${n+1}</span><span class="ai5-sys">${c.sys}</span></div>
+  <div class="ai5-body"><b>${c.title}</b><p class="ai5-q">${c.q}</p>
+  <ul>${c.does.map(d=>`<li>✦ ${d}</li>`).join('')}</ul>
+  <span class="ai5-go">${L('Show the AI','Tunjuk AI')} →</span></div></a>`).join('')}</section>${footer()}</div>`)
+ all('[data-cea]').forEach(a=>a.onclick=()=>{sessionStorage.ceaDemo='1';sessionStorage.ceaAuto='1'})
 }
 const cdcmHead = () => `
   <header class="cdcm-head">

@@ -1,16 +1,16 @@
 const PROJECT = { name: 'Blok Pejabat 8 Tingkat, Seksyen 13 Shah Alam', contractor: 'Teguh Bina Sdn Bhd (G7)', value: 48.5e6, start: '2026-03-02', end: '2027-08-30', today: '2026-12-13' };
 const PHOTOS = [
-  { id: 'p1', file: 'IMG_0412.jpg', icon: '🧱', bg: 'linear-gradient(135deg,#d9b38c,#a97b52)', zone: 'Aras 3, Grid C-4', time: '12 Dis 2026, 09:14', by: 'Penyelia tapak',
-    ai: { cat: 'Kecacatan', sub: 'Retak pada dinding bata', sev: 'Sederhana', owner: 'Subkon kerja bata (Jaya Masonry)', due: 3, ref: 'A-301 Rev C',  } },
-  { id: 'p2', file: 'IMG_0418.jpg', icon: '🔩', bg: 'linear-gradient(135deg,#9aa6b2,#5d6b78)', zone: 'Aras 4, Rasuk B12', time: '12 Dis 2026, 10:02', by: 'Penyelia tapak',
-    ai: { cat: 'Kecacatan struktur', sub: 'Besi tetulang terdedah (honeycomb)', sev: 'Tinggi', owner: 'Kontraktor struktur (Teguh Bina)', due: 1, ref: 'S-204 Rev B',  } },
-  { id: 'p3', file: 'IMG_0421.jpg', icon: '⛑️', bg: 'linear-gradient(135deg,#f2c14e,#d9822b)', zone: 'Aras 5, Tepi papak', time: '12 Dis 2026, 11:37', by: 'Pegawai keselamatan',
-    ai: { cat: 'Keselamatan', sub: '2 pekerja tanpa topi keselamatan dan tali pinggang keledar', sev: 'Tinggi', owner: 'Pegawai Keselamatan Tapak', due: 0, ref: 'Pelan Keselamatan Tapak',  } },
-  { id: 'p4', file: 'IMG_0430.jpg', icon: '💧', bg: 'linear-gradient(135deg,#8ecae6,#3a86b4)', zone: 'Aras Bawah, Lubang lif', time: '12 Dis 2026, 14:20', by: 'Penyelia tapak',
+  { id: 'p1', img: 'assets/site-crack.jpg', file: 'IMG_0412.jpg', icon: '🧱', bg: 'linear-gradient(135deg,#d9b38c,#a97b52)', zone: 'Aras 3, Grid C-4', time: '12 Dis 2026, 09:14', by: 'Penyelia tapak',
+    ai: { cat: 'Kecacatan', sub: 'Retak menegak pada dinding konkrit', sev: 'Sederhana', owner: 'Kontraktor struktur (Teguh Bina)', due: 3, ref: 'A-301 Rev C',  } },
+  { id: 'p2', img: 'assets/site-rebar.jpg', file: 'IMG_0418.jpg', icon: '🔩', bg: 'linear-gradient(135deg,#9aa6b2,#5d6b78)', zone: 'Aras 4, Rasuk B12', time: '12 Dis 2026, 10:02', by: 'Penyelia tapak',
+    ai: { cat: 'Kecacatan struktur', sub: 'Konkrit pecah, besi tetulang terdedah', sev: 'Tinggi', owner: 'Kontraktor struktur (Teguh Bina)', due: 1, ref: 'S-204 Rev B',  } },
+  { id: 'p3', img: 'assets/site-worker.jpg', file: 'IMG_0421.jpg', icon: '⛑️', bg: 'linear-gradient(135deg,#f2c14e,#d9822b)', zone: 'Aras 5, Kerja besi papak', time: '12 Dis 2026, 11:37', by: 'Pegawai keselamatan',
+    ai: { cat: 'Keselamatan', sub: 'Pekerja tanpa topi keselamatan semasa kerja besi', sev: 'Tinggi', owner: 'Pegawai Keselamatan Tapak', due: 0, ref: 'Pelan Keselamatan Tapak',  } },
+  { id: 'p4', img: 'assets/site-water.jpg', file: 'IMG_0430.jpg', icon: '💧', bg: 'linear-gradient(135deg,#8ecae6,#3a86b4)', zone: 'Aras Bawah, Koridor servis', time: '12 Dis 2026, 14:20', by: 'Penyelia tapak',
     ai: { cat: 'Kesihatan', sub: 'Air bertakung, risiko pembiakan aedes', sev: 'Sederhana', owner: 'Kontraktor utama (Teguh Bina)', due: 1, ref: '-',  } },
-  { id: 'p5', file: 'IMG_0433.jpg', icon: '🔌', bg: 'linear-gradient(135deg,#b8a1e3,#6c4fc2)', zone: 'Aras 3, Bilik Elektrik', time: '12 Dis 2026, 15:05', by: 'Jurutera M&E',
-    ai: { cat: 'Tidak ikut lukisan', sub: 'Laluan trunking kabel berbeza dari lukisan', sev: 'Rendah', owner: 'Subkon elektrik (Arus Jaya)', due: 7, ref: 'E-110 Rev C',  } },
-  { id: 'p6', file: 'IMG_0440.jpg', icon: '🪜', bg: 'linear-gradient(135deg,#c7d36f,#7f9a2f)', zone: 'Fasad Timur', time: '12 Dis 2026, 16:48', by: 'Pegawai keselamatan',
+  { id: 'p5', img: 'assets/site-trunking.jpg', file: 'IMG_0433.jpg', icon: '🔌', bg: 'linear-gradient(135deg,#b8a1e3,#6c4fc2)', zone: 'Stor bahan, Zon B', time: '12 Dis 2026, 15:05', by: 'Penyelia tapak',
+    ai: { cat: 'Kualiti bahan', sub: 'Besi tetulang berkarat teruk di stor', sev: 'Sederhana', owner: 'Kontraktor struktur (Teguh Bina)', due: 3, ref: 'Spesifikasi besi tetulang',  } },
+  { id: 'p6', img: 'assets/site-scaffold.jpg', file: 'IMG_0440.jpg', icon: '🪜', bg: 'linear-gradient(135deg,#c7d36f,#7f9a2f)', zone: 'Fasad Timur', time: '12 Dis 2026, 16:48', by: 'Pegawai keselamatan',
     ai: { cat: 'Keselamatan', sub: 'Perancah tanpa tag pemeriksaan', sev: 'Tinggi', owner: 'Subkon perancah (Kukuh Scaffold)', due: 0, ref: 'Pelan Keselamatan Tapak',  } }
 ];
 const DRAWINGS = [

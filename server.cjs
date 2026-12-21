@@ -2,8 +2,8 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const staff=process.argv.includes('--staff')
 const port=staff?4174:4173
 const key=crypto.randomBytes(24).toString('hex')
-const types={html:'text/html',css:'text/css',js:'text/javascript',csv:'text/csv',png:'image/png',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2',txt:'text/plain'}
-const files=['index.html','themes.css','integration.css','portals.js','app.js','logic.js','data.js','sample.csv',...fs.readdirSync(path.join(__dirname,'assets')).filter(f=>/\.(png|svg|webp|woff2|txt)$/.test(f)).map(f=>'assets/'+f)]
+const types={html:'text/html',css:'text/css',js:'text/javascript',csv:'text/csv',png:'image/png',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',woff2:'font/woff2',txt:'text/plain'}
+const files=['index.html','themes.css','integration.css','portals.js','app.js','logic.js','data.js','sample.csv',...fs.readdirSync(path.join(__dirname,'assets')).filter(f=>/\.(png|svg|webp|woff2|txt|jpg)$/.test(f)).map(f=>'assets/'+f)]
 const url='http://127.0.0.1:'+port+'/'
 http.createServer((req,res)=>{
  const fail=()=>{res.writeHead(404);res.end('Unavailable')}

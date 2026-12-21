@@ -1,0 +1,11 @@
+Photos from Wikimedia Commons (https://commons.wikimedia.org). Demo use only.
+assets/site-crack.jpg - https://commons.wikimedia.org/wiki/File:Crack_in_the_wall.jpg - CC BY-SA 2.0
+assets/site-rebar.jpg - https://commons.wikimedia.org/wiki/File:Concrete_spalling_caused_by_oxide_jacking_at_the_Herbst_Pavilion,_Fort_Mason_Center,_San_Francisco.jpg - CC BY-SA 3.0
+assets/site-worker.jpg - https://commons.wikimedia.org/wiki/File:Rebar_worker.jpg - CC BY-SA 3.0
+assets/site-water.jpg - https://commons.wikimedia.org/wiki/File:DSC_7573_A_long_dim_corridor_in_an_unfinished_or_abandoned_building_with_cracked_plaster_walls_and_puddles_reflecting_the_ceiling.jpg - CC BY-SA 4.0
+assets/site-trunking.jpg - https://commons.wikimedia.org/wiki/File:Angular_trunking_accessories.JPG - Public domain
+assets/site-scaffold.jpg - https://commons.wikimedia.org/wiki/File:Changlun(Kedah)_Tamil_School_New_Building_Under_Construction(29Feb2016)(1).jpg - CC BY-SA 4.0
+assets/ai-drawing.jpg - https://commons.wikimedia.org/wiki/File:Bungalow_drawing_--_Floor_Plan_MET_DP804276.jpg - CC0
+assets/ai-rebar.jpg - https://commons.wikimedia.org/wiki/File:A_bunch_of_rebar_up_close.jpg - CC BY-SA 4.0
+assets/ai-tower.jpg - https://commons.wikimedia.org/wiki/File:Construction_site_of_Tun_Razak_2_Residence,_Kuala_Lumpur_20230813_125253.jpg - CC0
+assets/ai-site.jpg - https://commons.wikimedia.org/wiki/File:Construction_of_KL_Metropolis_in_2022.jpg - CC BY-SA 4.0

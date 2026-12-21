@@ -24,7 +24,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
  p.screenshot(path="workspace.png")
  click('.ai-tab')
  p.wait_for_selector('.aimap-mod')
- assert p.locator('.aimap-mod').count()==13
+ assert p.locator('.aimap-mod').count()==5
  click('.aimap-mod[href="#cdcm-tanya"]')
  p.wait_for_selector('.side')
  click('.brand2')

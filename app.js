@@ -7,6 +7,23 @@ const opt=(values,selected)=>values.map((v,i)=>`<option value="${i}" ${i===selec
 const panel=(title,body)=>`<section><h2>${title}</h2>${body}</section>`
 const metric=(a,b)=>`<div class="metric"><small>${a}</small><strong>${b}</strong></div>`
 const table=(headers,rows)=>`<div class="scroll"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+const instant=()=>navigator.webdriver||matchMedia('(prefers-reduced-motion: reduce)').matches
+const aiList=(steps,done)=>`<ol class="ai-steps">${steps.map(([t,s,r],i)=>`<li class="${i<done?'done':''}"><b>${t}</b><small>${s}</small><span>${esc(r)}</span></li>`).join('')}</ol>`
+function aiRun(el,head,steps,done){
+ const id=el._ai=(el._ai||0)+1
+ if(instant()){done();return}
+ el.innerHTML=`<div class="ai-run"><div class="ai-head"><span class="ai-dot"></span>${head}</div><div class="ai-bar"><i></i></div>${aiList(steps,0)}</div>`
+ let i=0
+ const tick=()=>{
+  if(el._ai!==id||!el.isConnected)return
+  el.querySelectorAll('.ai-steps li')[i]?.classList.add('done');i++
+  el.querySelector('.ai-bar i').style.width=(i*100/steps.length)+'%'
+  if(i<steps.length)setTimeout(tick,600)
+  else setTimeout(()=>{if(el._ai===id&&el.isConnected)done()},450)
+ }
+ setTimeout(tick,350)
+}
+const aiCardHtml=(title,conf,headline,body,tags,steps)=>`<div class="ai-card"><div class="ai-head">✦ ${title}${conf?`<span class="conf">${conf}</span>`:''}</div>${headline?`<h3>${headline}</h3>`:''}${body}${tags&&tags.length?`<div class="ai-tags">${tags.map(t=>`<span>${t}</span>`).join('')}</div>`:''}${steps?`<details><summary>${steps.length} ${L('AI steps completed','langkah AI selesai')} ✓</summary>${aiList(steps,steps.length)}</details>`:''}</div>`
 const region=()=>`<label>${L('Rate region','Negeri kadar')}<select id="region">${Object.keys(STATES).map(k=>`<option>${k}</option>`).join('')}</select></label>`
 const paths=[
  'M4 4h16v16H4z M4 10h16 M10 10v10 M14 14h2 M14 17h2',
@@ -43,25 +60,41 @@ function bq(){
   try{
    const lines=benchmark($('#csv').value,$('#region').value),ok=lines.filter(x=>!x.reason)
    const sum=f=>ok.reduce((s,x)=>s+f(x),0)
-   $('#out').innerHTML=panel(L('Rate comparison','Perbandingan kadar')+' · '+$('#region').value,`<div class="metrics">${metric(L('Included','Dikira'),ok.length+' / '+lines.length)}${ok.length?metric(L('Quoted','Sebutharga'),money(sum(x=>x.qty*x.rate)))+metric(L('Benchmark','Penanda aras'),money(sum(x=>x.qty*x.ref)))+metric(L('Net difference','Beza bersih'),money(sum(x=>x.diff))):''}</div>
+   const over=ok.filter(x=>x.diff>0).sort((a,b)=>b.diff-a.diff), bad=lines.filter(x=>x.reason)
+   $('#out').innerHTML=(ok.length?aiCardHtml(L('AI cost review','Semakan kos AI'),'N3C · '+esc($('#region').value),
+    over.length?L(`Possible saving ${money(sum(x=>Math.max(0,x.diff)))}`,`Potensi jimat ${money(sum(x=>Math.max(0,x.diff)))}`):L('All rates are at or below N3C','Semua kadar sama atau bawah N3C'),
+    (over.length?`<p>${L('Negotiate these items first:','Runding semula item ini dahulu:')}</p><ol class="ai-list">${over.slice(0,3).map(x=>`<li><b>${esc(x.item)}</b> · +${x.pct.toFixed(1)}% · ${money(x.diff)}</li>`).join('')}</ol>`:'')+
+    (bad.length?`<p>${L(`AI set aside ${bad.length} line(s) to check by hand.`,`AI asingkan ${bad.length} baris untuk disemak sendiri.`)}</p>`:''),
+    [`${over.length} ${L('above rate','atas kadar')}`,`${ok.length-over.length} ${L('OK','OK')}`],bqSteps(lines,ok,over)):'')+panel(L('Rate comparison','Perbandingan kadar')+' · '+$('#region').value,`<div class="metrics">${metric(L('Included','Dikira'),ok.length+' / '+lines.length)}${ok.length?metric(L('Quoted','Sebutharga'),money(sum(x=>x.qty*x.rate)))+metric(L('Benchmark','Penanda aras'),money(sum(x=>x.qty*x.ref)))+metric(L('Net difference','Beza bersih'),money(sum(x=>x.diff))):''}</div>
    ${table(['Item','Unit','Qty','RM / unit','Ref / unit','Δ %','Δ RM'],lines.map(x=>x.reason?[esc(x.item),esc(x.unit),'—','—','—','—',`<b class="warn">${x.reason}</b>`]:[esc(x.item),esc(x.unit),x.qty,x.rate,x.ref,`<b class="${x.pct>0?'warn':'good'}">${x.pct.toFixed(1)}%</b>`,money(x.diff)]))}
    <p>${L('Positive values are above the sample rate. Confirm specifications with a quantity surveyor.','Nilai positif melebihi kadar contoh. Sahkan spesifikasi dengan juruukur bahan.')}</p>
    <button id="export" class="light">↓ CSV</button>`)
    $('#export').onclick=()=>download([['Item','Unit','Qty','Rate','Reference','Difference RM','Excluded reason','Region','Sample month'],...lines.map(x=>[x.item,x.unit,x.qty,x.rate,x.ref,x.diff,x.reason,$('#region').value,'2026-12'])])
   }catch(e){$('#out').textContent=e.message}
  }
- $('#run').onclick=run
+ const bqSteps=(lines,ok,over)=>[
+  [L('Read the BQ','Baca BQ'),'Amazon Textract',`${lines.length} ${L('lines','baris')}`],
+  [L('Match items to N3C materials','Padan item ke bahan N3C'),'Amazon Bedrock',lines.slice(0,3).map(x=>x.item).join(' · ')],
+  [L('Compare with N3C rates','Banding dengan kadar N3C'),'N3C · '+$('#region').value,`${ok.length} ${L('items compared','item dibanding')}`],
+  [L('Find savings to negotiate','Cari jimat untuk dirunding'),'Amazon Bedrock',`${over.length} ${L('items above rate','item atas kadar')}`]]
+ const go=()=>{
+  let lines
+  try{lines=benchmark($('#csv').value,$('#region').value)}catch{return run()}
+  const ok=lines.filter(x=>!x.reason)
+  aiRun($('#out'),L('AI is checking the BQ...','AI sedang menyemak BQ...'),bqSteps(lines,ok,ok.filter(x=>x.diff>0)),run)
+ }
+ $('#run').onclick=go
  const csv=$('#csv')
  let pending=0
  csv.oninput=()=>{pending++;$('#out').replaceChildren()}
- $('#region').onchange=run
+ $('#region').onchange=go
  const loadRows=async(file)=>{
   const request=++pending
   try{
    const source=file||await fetch('sample.csv')
    if(!file&&!source.ok)throw Error()
    const data=await source.text()
-   if(csv.isConnected&&request===pending){csv.value=data;run()}
+   if(csv.isConnected&&request===pending){csv.value=data;go()}
   }catch{
    if(csv.isConnected&&request===pending)$('#out').textContent=L('Unable to read file. Paste rows instead.','Fail tidak dapat dibaca. Tampal baris.')
   }
@@ -91,11 +124,26 @@ function bindRecords(){all('.record').forEach(b=>b.onclick=()=>{
  else location.hash='cdcm-tanya'
 })}
 const issues=()=>JSON.parse(localStorage.getItem('siteLog2')||'[]')
+const askSteps=hits=>[
+ [L('Understand the question','Faham soalan'),'Amazon Bedrock',`"${projectQuery}"`],
+ [L('Search drawings and RFIs','Cari lukisan dan RFI'),'Bedrock Knowledge Bases',`${DRAWINGS.length} ${L('drawings','lukisan')} · ${RFIS.length} RFI`],
+ [L('Check approved revision','Semak revisi yang lulus'),'CDCM API',`${hits.length} ${L('matching records','rekod sepadan')}`],
+ [L('Write answer with sources','Tulis jawapan dengan rujukan'),'Amazon Bedrock',L('Each point links to its record','Setiap jawapan ada rujukan rekod')]]
+function askAnswer(hits){
+ const use=hits.filter(x=>x.rev&&x.status==='Untuk Pembinaan'), stop=hits.filter(x=>x.rev&&x.status!=='Untuk Pembinaan')
+ const open=[...new Set([...hits.filter(x=>!x.rev),...RFIS.filter(r=>use.some(d=>r.drawings.includes(d.no)))])].filter(x=>x.status==='Terbuka')
+ const p=[]
+ if(use.length)p.push(`<li>✅ <b>${L('Build from','Guna untuk bina')}:</b> ${use.map(d=>`${d.no} Rev ${d.rev}`).join(', ')}</li>`)
+ if(stop.length)p.push(`<li>⛔ <b>${L('Do not build from','Jangan guna')}:</b> ${stop.map(d=>`${d.no} Rev ${d.rev} (${d.status})`).join(', ')}</li>`)
+ if(open.length)p.push(`<li>⏳ <b>${L('Open RFI','RFI terbuka')}:</b> ${open.map(r=>`${r.no} · ${r.days} ${L('days','hari')} · ${r.to}`).join(', ')}</li>`)
+ if(!p.length)p.push(`<li>${hits.map(x=>x.no).join(', ')}</li>`)
+ return aiCardHtml(L('AI answer','Jawapan AI'),hits.length+' '+L('records','rekod'),'',`<ul class="ai-list">${p.join('')}</ul>`,null,askSteps(hits))
+}
 function ask(){
  $('#content').innerHTML=panel(PROJECT.name,`<form class="row"><input aria-label="Search" id="q" value="${esc(projectQuery)}" maxlength="160"><button>${L('Search','Cari')} →</button></form><div class="row examples">${['S-203','Apa perubahan M-220?','RFI-041','latest drawings level 3','Open RFIs over 7 days','struktur aras 4'].map(linkRecord).join('')}</div>`)+'<div id="out" aria-live="polite"></div>'
  function show(){
   const hits=searchRecords(projectQuery)
-  $('#out').innerHTML=hits.length?hits.map(x=>{
+  $('#out').innerHTML=(hits.length?askAnswer(hits):'')+(hits.length?hits.map(x=>{
    const approved=x.status==='Untuk Pembinaan'
    const related=RFIS.filter(r=>r.drawings.includes(x.no))
    const logged=issues().filter(i=>i.ref.startsWith(x.no))
@@ -104,19 +152,20 @@ function ask(){
    ${approved?'':`<p class="warn">${L('Do not build from this revision.','Jangan guna revisi ini untuk pembinaan.')} ${DRAWINGS.some(d=>d.no===x.no&&d.status==='Untuk Pembinaan')?'':L('No approved revision on file.','Tiada revisi diluluskan.')}</p>`}
    <div class="row">${related.map(r=>linkRecord(r.no)+' '+r.status).join(' ')}${logged.map(i=>`<a href="#cdcm-gambar">${i.id} · ${esc(i.title)}</a>`).join(' ')}</div>`:`<div class="row examples">${x.drawings.map(linkRecord).join('')}</div>`}
    <details><summary>${L('Source record','Rekod sumber')}</summary><p>${x.rev?'Drawing register':'RFI register'} / ${x.no} / ${PROJECT.today} · ${PROJECT.contractor}</p></details>`)
-  }).join(''):panel(L('No matching record','Tiada rekod sepadan'),L('Try a drawing ID, RFI number, discipline or floor.','Cuba ID lukisan, nombor RFI, disiplin atau aras.'))
+  }).join(''):panel(L('No matching record','Tiada rekod sepadan'),L('Try a drawing ID, RFI number, discipline or floor.','Cuba ID lukisan, nombor RFI, disiplin atau aras.')))
   bindRecords()
  }
- $('form').onsubmit=e=>{e.preventDefault();projectQuery=$('#q').value;show()}
- show()
+ const go=()=>aiRun($('#out'),L('AI is searching the project...','AI sedang mencari dalam projek...'),askSteps(searchRecords(projectQuery)),show)
+ $('form').onsubmit=e=>{e.preventDefault();projectQuery=$('#q').value;go()}
+ go()
 }
 const VISION={
- p1:{conf:91,labels:[['Dinding bata',98],['Retak',91],['Mortar',84]],boxes:[[22,20,52,50,'Retak 91%']],why:'Retak menyerong lebih 1 mm dari bucu bukaan. Corak ini biasa berlaku bila lintel terlalu pendek.',ref:'A-301 Rev C ialah revisi terkini Aras 3'},
- p2:{conf:94,labels:[['Rasuk konkrit',97],['Besi terdedah',94],['Rongga konkrit',89]],boxes:[[12,38,72,30,'Besi terdedah 94%']],why:'Besi tetulang nampak pada permukaan rasuk. Penutup konkrit tidak cukup. Ini isu struktur.',ref:'S-204 Rev B: penutup rasuk luar 40 mm'},
- p3:{conf:96,labels:[['Pekerja',99],['Tiada topi keselamatan',96],['Tepi papak terbuka',90]],boxes:[[12,18,28,64,'Tiada topi 96%'],[56,22,28,62,'Tiada harness 93%']],why:'2 pekerja di tepi papak tanpa topi dan tali keledar. Risiko jatuh dari tempat tinggi.',ref:'Pelan Keselamatan: kerja lebih 2 m perlu harness'},
- p4:{conf:88,labels:[['Air bertakung',95],['Lubang lif',90],['Jentik-jentik',71]],boxes:[[14,52,72,36,'Air bertakung 95%']],why:'Air bertakung di dasar lubang lif. Risiko aedes dan notis dari PBT.',ref:'Tiada lukisan berkaitan'},
- p5:{conf:86,labels:[['Trunking kabel',97],['Dinding',93],['Laluan lain dari lukisan',86]],boxes:[[8,16,84,24,'Laluan berbeza 86%']],why:'Laluan trunking tidak sama dengan lukisan. Beza kira-kira 600 mm.',ref:'E-110 Rev C: trunking utama di siling koridor'},
- p6:{conf:93,labels:[['Perancah',99],['Pekerja',88],['Tag pemeriksaan tiada',93]],boxes:[[20,8,60,84,'Tiada tag 93%']],why:'Perancah digunakan tanpa tag hijau pemeriksaan. Ia mesti diperiksa sebelum guna.',ref:'Pelan Keselamatan: tag perancah mingguan'}
+ p1:{conf:91,labels:[['Dinding konkrit',98],['Retak menegak',91],['Lebar > 2 mm',84]],boxes:[[43,6,14,90,'Retak 91%']],why:'Retak menegak dari atas ke bawah dinding. Lebar lebih 2 mm. Perlu disemak jurutera struktur.',ref:'A-301 Rev C ialah revisi terkini Aras 3'},
+ p2:{conf:94,labels:[['Konkrit pecah',97],['Besi terdedah',94],['Karat',89]],boxes:[[17,32,68,28,'Besi terdedah 94%'],[15,10,16,14,'Konkrit pecah 88%']],why:'Konkrit pecah dan besi tetulang nampak. Besi mula berkarat. Ini isu struktur.',ref:'S-204 Rev B: penutup rasuk luar 40 mm'},
+ p3:{conf:96,labels:[['Pekerja',99],['Topi biasa, bukan topi keselamatan',96],['Jaket keselamatan',98]],boxes:[[16,24,15,20,'Tiada topi keselamatan 96%'],[9,52,32,46,'Jaket OK 98%']],why:'Pekerja pakai topi biasa, bukan topi keselamatan. Jaket keselamatan ada.',ref:'Pelan Keselamatan: topi keselamatan wajib di tapak'},
+ p4:{conf:88,labels:[['Air bertakung',95],['Koridor',90],['Lantai basah',86]],boxes:[[4,64,82,34,'Air bertakung 95%']],why:'Air bertakung di lantai koridor. Risiko aedes dan pekerja tergelincir.',ref:'Tiada lukisan berkaitan'},
+ p5:{conf:90,labels:[['Besi tetulang',99],['Karat teruk',90],['Tiada penutup',85]],boxes:[[8,8,84,84,'Karat teruk 90%']],why:'Besi tetulang di stor berkarat teruk. Ia tidak ditutup dari hujan. Bersihkan atau tolak sebelum guna.',ref:'Spesifikasi besi tetulang: tiada karat longgar'},
+ p6:{conf:93,labels:[['Perancah',99],['Struktur jejantas',95],['Tag pemeriksaan tiada',93]],boxes:[[63,27,26,55,'Perancah tiada tag 93%']],why:'Perancah digunakan tanpa tag hijau pemeriksaan. Ia mesti diperiksa sebelum guna.',ref:'Pelan Keselamatan: tag perancah mingguan'}
 }
 function inspect(){
  $('#content').innerHTML=panel(L('Review evidence','Semak bukti'),`<div class="split"><div><label>${L('Sample case or local photo','Kes contoh atau gambar tempatan')}<select id="case">${opt([...PHOTOS.map(p=>p.file+' · '+p.zone),L('Local photo','Gambar tempatan')])}</select></label>
@@ -187,7 +236,7 @@ function inspect(){
   URL.revokeObjectURL(url);$('#photo').value=''
   const p=PHOTOS[$('#case').value]
   $('#draft').replaceChildren()
-  $('#preview').innerHTML=p?`<div class="sample" style="background:${p.bg}">${p.icon}</div><p>${p.time} · ${p.by}</p>`:L('Choose a photo above.','Pilih gambar di atas.')
+  $('#preview').innerHTML=p?`<div class="sample real"><img src="${p.img}" alt="${esc(p.zone)}"></div><p>${p.time} · ${p.by}</p>`:L('Choose a photo above.','Pilih gambar di atas.')
   if(p){src=p.id;analyse(p)}else run++
  }
  $('#photo').onchange=async e=>{
@@ -208,11 +257,17 @@ function delay(){
  const acts=ACTIVITIES.map((a,i)=>({...variance(a),i})).sort((a,b)=>b.excess-a.excess)
  $('#content').innerHTML=panel(PROJECT.name+' · '+PROJECT.today,`<div class="metrics">${metric(L('Beyond float','Melebihi kelonggaran'),acts.filter(x=>x.excess).length)}${metric(L('Critical gaps','Jurang kritikal'),acts.filter(x=>x.excess&&x.crit).length)}${metric(L('Largest excess','Lebihan tertinggi'),acts[0].excess+' d')}</div>
  <p>${L('Screening only. Progress gap × activity duration minus float, floored at zero. Days are indicative, not a completion forecast.','Saringan sahaja. Jurang kemajuan × tempoh aktiviti ditolak kelonggaran, minimum sifar. Hari indikatif, bukan ramalan siap.')}</p>
- <label><input type="checkbox" id="only"> ${L('Beyond float only','Melebihi kelonggaran sahaja')}</label><div id="grid"></div>`)+'<div id="evidence"></div>'
+ <div id="aiTop"></div><label><input type="checkbox" id="only"> ${L('Beyond float only','Melebihi kelonggaran sahaja')}</label><div id="grid"></div>`)+'<div id="evidence"></div>'
  function show(i){
   const a=acts.find(x=>x.i===i)
   const refs=[[1],[ ],[],[3],[],[],[],[6]][i]
-  $('#evidence').innerHTML=panel(a.name+' · '+L('Review','Semakan'),`<p>${L('Suggested reviewer','Cadangan penyemak')} · ${['Structural lead','Structural lead','Masonry lead','M&E lead','Masonry lead','Site engineer','Procurement','Design lead'][i]}</p>
+  const act=L(['Add a night concrete shift. Book concrete trucks a day early.','Start level 6 formwork while level 5 finishes.','Add 6 bricklayers for 2 weeks.','Push for the RFI-041 answer within 48 hours.','Watch only. Still within float.','Done. No action.','Confirm delivery date with the lift supplier.','Get the facade shop drawing approved this week.'],
+   ['Tambah syif konkrit malam. Tempah lori konkrit sehari awal.','Mula acuan aras 6 sambil aras 5 disiapkan.','Tambah 6 pekerja bata selama 2 minggu.','Desak jawapan RFI-041 dalam 48 jam.','Pantau sahaja. Masih dalam kelonggaran.','Siap. Tiada tindakan.','Sahkan tarikh hantar dengan pembekal lif.','Dapatkan kelulusan lukisan fasad minggu ini.'])[i]
+  const card=aiCardHtml(L('AI delay forecast','Ramalan lewat AI'),a.excess?a.excess+' '+L('days late','hari lewat'):L('On track','Ikut jadual'),
+   a.excess?L(`${a.name}: ${a.excess} days beyond float`,`${a.name}: ${a.excess} hari melebihi kelonggaran`):L(`${a.name}: within float`,`${a.name}: dalam kelonggaran`),
+   `<p><b>${L('Cause found in diary','Punca dari diari')}:</b> ${refs.map(j=>DIARY[j].note).join(' ')||L('None found','Tiada')}</p><p><b>✦ ${L('AI suggests','Cadangan AI')}:</b> ${act}</p>`,
+   [a.crit?L('Critical path','Laluan kritikal'):L('Not critical','Bukan kritikal'),`${a.actual}% / ${a.plan}%`])
+  $('#aiTop').innerHTML=card;$('#evidence').innerHTML=panel(a.name+' · '+L('Review','Semakan'),`<p>${L('Suggested reviewer','Cadangan penyemak')} · ${['Structural lead','Structural lead','Masonry lead','M&E lead','Masonry lead','Site engineer','Procurement','Design lead'][i]}</p>
   ${refs.map(j=>`<article>${DIARY[j].d} · ${DIARY[j].note}</article>`).join('')||L('No linked diary entry. Verify with the activity owner.','Tiada diari berkaitan. Sahkan dengan pemilik aktiviti.')}
   ${i===3?linkRecord('RFI-041'):i===0?linkRecord('S-205'):''}
   <label>${L('What if actual progress reaches','Jika kemajuan mencapai')} <output></output><input id="progress" type="range" min="${a.actual}" max="100" value="${a.actual}"></label>`)
@@ -221,10 +276,14 @@ function delay(){
  }
  $('#only').onchange=()=>{
   $('#grid').innerHTML=table(['Activity','Plan','Actual','Duration','Float','Excess'],acts.filter(a=>!$('#only').checked||a.excess).map(a=>[`<button data-activity="${a.i}" class="light">${a.name} ${a.crit?'• Critical':''} ↘</button>`,a.plan+'%',a.actual+'%',a.dur+' d',a.float+' d',`<b class="${a.excess?'warn':'good'}">${a.excess} d</b>`]))
-  all('[data-activity]').forEach(b=>b.onclick=()=>{show(+b.dataset.activity);$('#evidence').scrollIntoView({behavior:'smooth'})})
+  all('[data-activity]').forEach(b=>b.onclick=()=>{show(+b.dataset.activity);$('#aiTop').scrollIntoView({behavior:'smooth'})})
   show(acts[0].i)
  }
- $('#only').onchange()
+ aiRun($('#grid'),L('AI is reading the site diary and schedule...','AI sedang membaca diari tapak dan jadual...'),[
+  [L('Read site diary','Baca diari tapak'),'Amazon Bedrock',`${DIARY.length} ${L('days','hari')} · ${DIARY.filter(d=>/Hujan/.test(d.weather)).length} ${L('rain days','hari hujan')}`],
+  [L('Read work schedule','Baca jadual kerja'),'CDCM API',`${ACTIVITIES.length} ${L('activities','aktiviti')}`],
+  [L('Compare progress with float','Banding kemajuan dengan kelonggaran'),L('Forecast model','Model ramalan'),`${acts.filter(x=>x.excess).length} ${L('beyond float','melebihi kelonggaran')}`],
+  [L('Find cause and suggest action','Cari punca dan cadang tindakan'),'Bedrock Agent',acts[0].name]],()=>$('#only').onchange())
 }
 const external=(url,text)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`
 const site='https://www.cidbdigital.com.my/'
