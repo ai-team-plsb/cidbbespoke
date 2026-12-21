@@ -110,6 +110,14 @@ function ask(){
  $('form').onsubmit=e=>{e.preventDefault();projectQuery=$('#q').value;show()}
  show()
 }
+const VISION={
+ p1:{conf:91,labels:[['Dinding bata',98],['Retak',91],['Mortar',84]],boxes:[[22,20,52,50,'Retak 91%']],why:'Retak menyerong lebih 1 mm dari bucu bukaan. Corak ini biasa berlaku bila lintel terlalu pendek.',ref:'A-301 Rev C ialah revisi terkini Aras 3'},
+ p2:{conf:94,labels:[['Rasuk konkrit',97],['Besi terdedah',94],['Rongga konkrit',89]],boxes:[[12,38,72,30,'Besi terdedah 94%']],why:'Besi tetulang nampak pada permukaan rasuk. Penutup konkrit tidak cukup. Ini isu struktur.',ref:'S-204 Rev B: penutup rasuk luar 40 mm'},
+ p3:{conf:96,labels:[['Pekerja',99],['Tiada topi keselamatan',96],['Tepi papak terbuka',90]],boxes:[[12,18,28,64,'Tiada topi 96%'],[56,22,28,62,'Tiada harness 93%']],why:'2 pekerja di tepi papak tanpa topi dan tali keledar. Risiko jatuh dari tempat tinggi.',ref:'Pelan Keselamatan: kerja lebih 2 m perlu harness'},
+ p4:{conf:88,labels:[['Air bertakung',95],['Lubang lif',90],['Jentik-jentik',71]],boxes:[[14,52,72,36,'Air bertakung 95%']],why:'Air bertakung di dasar lubang lif. Risiko aedes dan notis dari PBT.',ref:'Tiada lukisan berkaitan'},
+ p5:{conf:86,labels:[['Trunking kabel',97],['Dinding',93],['Laluan lain dari lukisan',86]],boxes:[[8,16,84,24,'Laluan berbeza 86%']],why:'Laluan trunking tidak sama dengan lukisan. Beza kira-kira 600 mm.',ref:'E-110 Rev C: trunking utama di siling koridor'},
+ p6:{conf:93,labels:[['Perancah',99],['Pekerja',88],['Tag pemeriksaan tiada',93]],boxes:[[20,8,60,84,'Tiada tag 93%']],why:'Perancah digunakan tanpa tag hijau pemeriksaan. Ia mesti diperiksa sebelum guna.',ref:'Pelan Keselamatan: tag perancah mingguan'}
+}
 function inspect(){
  $('#content').innerHTML=panel(L('Review evidence','Semak bukti'),`<div class="split"><div><label>${L('Sample case or local photo','Kes contoh atau gambar tempatan')}<select id="case">${opt([...PHOTOS.map(p=>p.file+' · '+p.zone),L('Local photo','Gambar tempatan')])}</select></label>
  <input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><div id="preview"></div><p>${L('Sample findings are scripted. Uploaded images are previewed only. Enter your own observations. Only log text stays in this browser.','Dapatan contoh disediakan. Gambar sendiri untuk pratonton sahaja. Masukkan pemerhatian. Hanya teks log disimpan dalam pelayar ini.')}</p></div><div id="draft"></div></div>`)+'<div id="log"></div>'
@@ -124,14 +132,51 @@ function inspect(){
    list[b.dataset.close].closed=note.value.trim();save(list);log()
   })
  }
+ let run=0
+ const steps=p=>{
+  const v=p&&VISION[p.id]
+  return [
+   [L('Read photo data','Baca data gambar'),'Amazon S3',p?`${p.time} · ${p.zone} · ${p.by}`:L('Image received','Gambar diterima')],
+   [L('Detect objects','Kesan objek'),'Amazon Rekognition',v?v.labels.map(([n,c])=>`${n} ${c}%`).join(' · '):L('Live model not connected in this demo','Model sebenar belum disambung dalam demo')],
+   [L('Classify the finding','Kelaskan dapatan'),'Amazon Bedrock',v?`${p.ai.cat} · ${p.ai.sev} · ${v.conf}%`:'—'],
+   [L('Match CDCM drawing','Padan lukisan CDCM'),'CDCM API',v?v.ref:'—'],
+   [L('Suggest owner & due date','Cadang pemilik & tarikh'),'Bedrock Agent',v?`${p.ai.owner} · ${p.ai.due} ${L('days','hari')}`:'—']]
+ }
+ const stepList=(p,done)=>`<ol class="ai-steps">${steps(p).map(([t,s,r],i)=>`<li class="${i<done?'done':''}"><b>${t}</b><small>${s}</small><span>${esc(r)}</span></li>`).join('')}</ol>`
+ const boxes=p=>{const v=p&&VISION[p.id];if(!v||!$('#preview .sample'))return
+  $('#preview .sample').insertAdjacentHTML('beforeend',v.boxes.map(([x,y,w,h,t])=>`<div class="ai-box-det" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><em>${esc(t)}</em></div>`).join(''))}
+ const aiCard=p=>{
+  const v=p&&VISION[p.id]
+  if(!v)return `<div class="ai-card"><div class="ai-head">✦ ${L('AI review','Semakan AI')}</div><p>${L('This demo has no live model for your own photo. Enter the observation below.','Demo ini tiada model sebenar untuk gambar sendiri. Isi pemerhatian di bawah.')}</p></div>`
+  return `<div class="ai-card"><div class="ai-head">✦ ${L('AI finding','Dapatan AI')}<span class="conf">${v.conf}% ${L('confidence','yakin')}</span></div>
+  <h3>${esc(p.ai.sub)}</h3><p>${esc(v.why)}</p>
+  <div class="ai-tags"><span class="sev sev-${p.ai.sev}">${esc(p.ai.sev)}</span><span>${esc(p.ai.cat)}</span><span>${esc(p.ai.ref)}</span></div>
+  <details><summary>${L('5 AI steps completed','5 langkah AI selesai')} ✓</summary>${stepList(p,5)}</details></div>`
+ }
+ function analyse(p){
+  const id=++run
+  if(issues().some(x=>x.src===src)||matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.webdriver){boxes(p);draft(p);return}
+  $('#preview .sample')?.classList.add('scanning')
+  $('#draft').innerHTML=`<div class="ai-run"><div class="ai-head"><span class="ai-dot"></span>${L('AI is analysing the photo...','AI sedang menganalisis gambar...')}</div><div class="ai-bar"><i></i></div>${stepList(p,0)}</div>`
+  let i=0
+  const tick=()=>{
+   if(id!==run||!$('#draft .ai-run'))return
+   const li=all('#draft .ai-steps li');li[i]?.classList.add('done');i++
+   $('#draft .ai-bar i').style.width=(i*20)+'%'
+   if(i===2)boxes(p)
+   if(i<5)setTimeout(tick,700)
+   else setTimeout(()=>{if(id!==run)return;$('#preview .sample')?.classList.remove('scanning');draft(p)},600)
+  }
+  setTimeout(tick,500)
+ }
  function draft(p){
-  const a=p?.ai
+  const a=p?.ai, tag=a?` <em class="ai-tag">✦ AI</em>`:''
   const date=new Date();date.setDate(date.getDate()+(a?.due??1))
-  $('#draft').innerHTML=issues().some(x=>x.src===src)?`<p class="warn">${L('Already logged. See register below.','Sudah direkodkan. Lihat daftar di bawah.')}</p>`:`<form>${[[L('Observation','Pemerhatian'),'title',a?.sub],[L('Zone','Zon'),'zone',p?.zone],[L('Owner','Pemilik'),'owner',a?.owner],[L('Reference','Rujukan'),'ref',a?.ref||'—']].map(([l,k,v])=>`<label>${l}<input name="${k}" value="${esc(v)}" maxlength="140" pattern=".*\\S.*" required></label>`).join('')}
-  <div class="row"><label>${L('Severity','Tahap')}<select name="severity">${['Tinggi','Sederhana','Rendah'].map(s=>`<option ${s===a?.sev?'selected':''}>${s}</option>`).join('')}</select></label>
-  <label>${L('Due','Tarikh akhir')}<input type="date" name="date" value="${date.toLocaleDateString('sv-SE')}" required></label></div>
+  $('#draft').innerHTML=aiCard(p)+(issues().some(x=>x.src===src)?`<p class="warn">${L('Already logged. See register below.','Sudah direkodkan. Lihat daftar di bawah.')}</p>`:`<form>${[[L('Observation','Pemerhatian'),'title',a?.sub],[L('Zone','Zon'),'zone',p?.zone],[L('Owner','Pemilik'),'owner',a?.owner],[L('Reference','Rujukan'),'ref',a?.ref||'—']].map(([l,k,v])=>`<label>${l}${tag}<input name="${k}" value="${esc(v)}" maxlength="140" pattern=".*\\S.*" required></label>`).join('')}
+  <div class="row"><label>${L('Severity','Tahap')}${tag}<select name="severity">${['Tinggi','Sederhana','Rendah'].map(s=>`<option ${s===a?.sev?'selected':''}>${s}</option>`).join('')}</select></label>
+  <label>${L('Due','Tarikh akhir')}${tag}<input type="date" name="date" value="${date.toLocaleDateString('sv-SE')}" required></label></div>
   <label><input type="checkbox" required> ${L('I reviewed this draft','Saya telah menyemak draf ini')}</label>
-  <button>${L('Create issue','Cipta isu')}</button></form>`
+  <button>${L('Create issue','Cipta isu')}</button></form>`)
   if($('#draft form'))$('#draft form').onsubmit=e=>{
    e.preventDefault();const list=issues()
    if(!list.some(i=>i.src===src)){list.push({...Object.fromEntries(new FormData(e.target)),src,id:'ISU-'+(311+list.length)});save(list)}
@@ -143,7 +188,7 @@ function inspect(){
   const p=PHOTOS[$('#case').value]
   $('#draft').replaceChildren()
   $('#preview').innerHTML=p?`<div class="sample" style="background:${p.bg}">${p.icon}</div><p>${p.time} · ${p.by}</p>`:L('Choose a photo above.','Pilih gambar di atas.')
-  if(p){src=p.id;draft(p)}
+  if(p){src=p.id;analyse(p)}else run++
  }
  $('#photo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return
@@ -154,7 +199,7 @@ function inspect(){
    await img.decode()
    const hash=await crypto.subtle.digest('SHA-256',await f.arrayBuffer())
    if(!img.isConnected)return
-   src=Array.from(new Uint8Array(hash)).join('-');draft()
+   src=Array.from(new Uint8Array(hash)).join('-');analyse()
   }catch{if(img.isConnected)$('#preview').textContent='Invalid image'}
  }
  $('#case').onchange();log()
